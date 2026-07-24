@@ -87,14 +87,22 @@
     box.textContent = "";
   }
 
-  function ensureConfig() {
-    const apiUrl = String(config().publicApiUrl || "").trim();
-    if (!apiUrl || apiUrl.includes("PROJECT_REF")) {
-      showMessage("El portal todavía no tiene configurada la dirección del servicio de Supabase.", "error");
-      return false;
+  function ensureConfig({ silent = false } = {}) {
+  const apiUrl = String(config().publicApiUrl || "").trim();
+
+  if (!apiUrl || apiUrl.includes("PROJECT_REF")) {
+    if (!silent) {
+      showMessage(
+        "El servicio de consulta no está disponible en este momento. Intente nuevamente más tarde.",
+        "error"
+      );
     }
-    return true;
+
+    return false;
   }
+
+  return true;
+}
 
   async function callApi(action, payload = {}) {
     if (!ensureConfig()) throw new Error("CONFIGURACION_INCOMPLETA");
@@ -633,6 +641,6 @@
   document.addEventListener("DOMContentLoaded", async () => {
     $("#version-label").textContent = `Versión ${config().portalVersion || "1.0.0"}`;
     bindEvents();
-    if (ensureConfig()) await loadLevels();
+    if (ensureConfig({ silent: true })) await loadLevels();
   });
 })();

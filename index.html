@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+  <meta content="#082f6b" name="theme-color"/>
+  <meta content="Portal de actualización de las estructuras territoriales del PRM San Cristóbal." name="description"/>
+  <meta content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'self'; form-action 'self'" http-equiv="Content-Security-Policy"/>
+  <title>
+   Actualización Estructuras Territoriales | PRM San Cristóbal
+  </title>
+  <link href="styles.css" rel="stylesheet"/>
+  <script defer="" src="config.js">
+  </script>
+  <script defer="" src="app.js">
+  </script>
+  <script defer="" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&amp;onload=onTurnstileLoad">
+  </script>
+ </head>
+ <body>
+  <a class="skip-link" href="#contenido">
+   Saltar al contenido
+  </a>
+  <header class="site-header">
+   <div class="brand-wrap">
+    <div aria-hidden="true" class="brand-mark">
+     PRM
+    </div>
+    <div>
+     <p class="brand-kicker">
+      SIGEP · PRM SAN CRISTÓBAL
+     </p>
+     <h1>
+      Actualización Estructuras Territoriales
+     </h1>
+     <p class="brand-subtitle">
+      Secretaría de Transformación Digital e Innovación
+     </p>
+    </div>
+   </div>
+  </header>
+  <main class="page-shell" id="contenido">
+   <section aria-labelledby="intro-title" class="intro-card">
+    <div>
+     <p class="eyebrow">
+      Solicitud de integración
+     </p>
+     <h2 id="intro-title">
+      Complete sus datos acerca de su actual cargo en las estructuras del partido.
+     </h2>
+     <p>
+      Validaremos su identidad por cédula. La administración provincial revisará la información antes de actualizar la ficha.
+     </p>
+     <p class="self-service-note">
+      Complete únicamente sus propios datos.
+     </p>
+    </div>
+    <div class="privacy-chip">
+     Consulta protegida · Datos mínimos
+    </div>
+   </section>
+   <nav aria-label="Progreso del formulario" class="progress">
+    <div aria-current="step" class="progress-step is-active" data-progress="1">
+     <span class="progress-number">1</span>
+     <span class="progress-label">Identidad</span>
+    </div>
+    <div aria-disabled="true" class="progress-step" data-progress="2">
+     <span class="progress-number">2</span>
+     <span class="progress-label">Nivel</span>
+    </div>
+    <div aria-disabled="true" class="progress-step" data-progress="3">
+     <span class="progress-number">3</span>
+     <span class="progress-label">Cargo</span>
+    </div>
+    <div aria-disabled="true" class="progress-step" data-progress="4">
+     <span class="progress-number">4</span>
+     <span class="progress-label">Envío</span>
+    </div>
+   </nav>
+   <div aria-live="polite" class="message" hidden="" id="global-message" role="status">
+   </div>
+   <section aria-labelledby="step1-title" class="form-card step-panel" data-step="1" id="step-1">
+    <div class="section-heading">
+     <span class="section-number">
+      1
+     </span>
+     <div>
+      <h2 id="step1-title">
+       Valide su identidad
+      </h2>
+      <p>
+       Introduzca una cédula dominicana de 11 dígitos.
+      </p>
+     </div>
+    </div>
+    <form id="identity-form" novalidate="">
+     <label for="cedula">
+      Cédula
+     </label>
+     <input aria-describedby="cedula-help" autocapitalize="off" autocomplete="off" enterkeyhint="search" id="cedula" inputmode="numeric" maxlength="13" spellcheck="false" name="cedula" placeholder="000-0000000-0" required="" type="text"/>
+     <small id="cedula-help">
+      La cédula completa no se mostrará después de validar la identidad.
+     </small>
+     <div aria-label="Verificación de seguridad" class="turnstile-slot" id="turnstile-search">
+     </div>
+     <button class="primary-button" id="identity-submit" type="submit">
+      Buscar identidad
+     </button>
+    </form>
+   </section>
+   <section aria-labelledby="step2-title" class="form-card step-panel" data-step="2" hidden="" id="step-2">
+    <div class="section-heading">
+     <span class="section-number">
+      2
+     </span>
+     <div>
+      <h2 id="step2-title">
+       Identidad localizada
+      </h2>
+      <p>
+       Revise la ficha y seleccione el nivel en el que desea participar.
+      </p>
+     </div>
+    </div>
+    <article aria-live="polite" class="identity-card" id="identity-card">
+    </article>
+    <label for="level-select">
+     Nivel territorial solicitado
+    </label>
+    <select id="level-select" required="">
+     <option value="">
+      Seleccione un nivel
+     </option>
+    </select>
+    <div class="button-row">
+     <button class="secondary-button" data-back="1" type="button">
+      Volver
+     </button>
+     <button class="primary-button" id="level-continue" type="button">
+      Continuar
+     </button>
+    </div>
+   </section>
+   <section aria-labelledby="step3-title" class="form-card step-panel" data-step="3" hidden="" id="step-3">
+    <div class="section-heading">
+     <span class="section-number">
+      3
+     </span>
+     <div>
+      <h2 id="step3-title">
+       Seleccione estructura y cargo
+      </h2>
+      <p>
+       Los desplegables se construyen con las estructuras y cargos vigentes de SIGEP.
+      </p>
+     </div>
+    </div>
+    <div class="field-grid" id="structure-fields">
+    </div>
+    <div hidden="" id="cargo-block">
+     <label for="cargo-select">
+      Cargo
+     </label>
+     <select id="cargo-select" required="">
+      <option value="">
+       Seleccione un cargo
+      </option>
+     </select>
+     <div aria-live="polite" class="inline-note" id="cargo-availability">
+     </div>
+    </div>
+    <div class="selection-summary" hidden="" id="selection-summary">
+    </div>
+    <div class="button-row">
+     <button class="secondary-button" data-back="2" type="button">
+      Volver
+     </button>
+     <button class="primary-button" id="cargo-continue" type="button">
+      Continuar
+     </button>
+    </div>
+   </section>
+   <section aria-labelledby="step4-title" class="form-card step-panel" data-step="4" hidden="" id="step-4">
+    <div class="section-heading">
+     <span class="section-number">
+      4
+     </span>
+     <div>
+      <h2 id="step4-title">
+       Confirme su celular y envíe
+      </h2>
+      <p>
+       La administración podrá utilizar este número para validar la solicitud.
+      </p>
+     </div>
+    </div>
+    <div class="final-summary" id="final-summary">
+    </div>
+    <form id="submission-form" novalidate="">
+     <div class="two-columns">
+      <div>
+       <label for="phone">
+        Celular
+       </label>
+       <input autocomplete="tel" enterkeyhint="next" id="phone" inputmode="numeric" maxlength="14" placeholder="809-000-0000" required="" type="tel"/>
+      </div>
+      <div>
+       <label for="phone-confirm">
+        Confirmar celular
+       </label>
+       <input autocomplete="off" enterkeyhint="done" id="phone-confirm" inputmode="numeric" maxlength="14" placeholder="809-000-0000" required="" type="tel"/>
+      </div>
+     </div>
+     <label class="consent-row">
+      <input id="purpose-consent" required="" type="checkbox"/>
+      <span>
+       Autorizo el uso de estos datos exclusivamente para revisar esta solicitud de integración territorial.
+      </span>
+     </label>
+     <div aria-label="Verificación de seguridad" class="turnstile-slot" id="turnstile-submit">
+     </div>
+     <div class="button-row">
+      <button class="secondary-button" data-back="3" type="button">
+       Volver
+      </button>
+      <button class="primary-button" id="submission-submit" type="submit">
+       Enviar solicitud
+      </button>
+     </div>
+    </form>
+   </section>
+   <section aria-labelledby="success-title" class="form-card success-panel" hidden="" id="success-panel">
+    <div aria-hidden="true" class="success-icon">
+     ✓
+    </div>
+    <h2 id="success-title">
+     Solicitud recibida
+    </h2>
+    <p id="success-message">
+    </p>
+    <div class="reference-box">
+     <span>
+      Número de referencia
+     </span>
+     <strong id="success-reference">
+     </strong>
+    </div>
+    <p class="muted">
+     Conserve esta referencia. El envío no ocupa automáticamente el cargo; primero debe ser revisado y aprobado.
+    </p>
+    <button class="primary-button" id="new-request" type="button">
+     Realizar otra solicitud
+    </button>
+   </section>
+  </main>
+  <footer>
+   <p>
+    PRM San Cristóbal · Secretaría de Transformación Digital e Innovación
+   </p>
+   <p id="version-label">
+   </p>
+  </footer>
+  <noscript>
+   Este formulario requiere JavaScript para validar la identidad y cargar los catálogos territoriales.
+  </noscript>
+ </body>
+</html>
+

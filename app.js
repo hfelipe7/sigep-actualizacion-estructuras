@@ -14,7 +14,8 @@
     { key: "instagram", label: "Instagram", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta personal o institucional." },
     { key: "facebook", label: "Facebook", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta o perfil de Facebook." },
     { key: "x", label: "X", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta en X." },
-    { key: "tiktok", label: "TikTok", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta en TikTok." }
+    { key: "tiktok", label: "TikTok", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta en TikTok." },
+    { key: "observacion", label: "Observación", kind: "textarea", maxLength: 1000, placeholder: "Escriba la observación que desea agregar o actualizar", help: "Nota adicional relacionada con la ficha. Máximo 1,000 caracteres." }
   ];
 
   const updateFieldLabels = Object.fromEntries(updateFieldDefinitions.map((field) => [field.key, field.label]));
@@ -397,9 +398,11 @@
   function renderUpdateFields() {
     const container = $("#update-fields-grid");
     container.innerHTML = updateFieldDefinitions.map((field) => {
+      const maxLength = field.maxLength
+        ?? (field.kind === "textarea" ? 500 : field.kind === "email" ? 254 : 200);
       const input = field.kind === "textarea"
-        ? `<textarea data-update-input="${field.key}" id="update-${field.key}" maxlength="500" placeholder="${escapeHtml(field.placeholder)}" rows="3"></textarea>`
-        : `<input data-update-input="${field.key}" id="update-${field.key}" type="${field.kind === "email" ? "email" : "text"}" ${field.kind === "phone" ? 'inputmode="numeric" maxlength="14"' : 'maxlength="254"'} placeholder="${escapeHtml(field.placeholder)}">`;
+        ? `<textarea data-update-input="${field.key}" id="update-${field.key}" maxlength="${maxLength}" placeholder="${escapeHtml(field.placeholder)}" rows="${field.key === "observacion" ? "5" : "3"}"></textarea>`
+        : `<input data-update-input="${field.key}" id="update-${field.key}" type="${field.kind === "email" ? "email" : "text"}" ${field.kind === "phone" ? 'inputmode="numeric" maxlength="14"' : `maxlength="${maxLength}"`} placeholder="${escapeHtml(field.placeholder)}">`;
 
       return `
         <article class="update-field-card" data-update-card="${field.key}">
@@ -909,7 +912,7 @@
           telefonoConfirmacion: phoneConfirm,
           idempotencyKey: state.idempotencyKey,
           turnstileToken: state.turnstileSubmitToken,
-          versionFormulario: config().portalVersion || "1.2.2"
+          versionFormulario: config().portalVersion || "1.2.3"
         });
       } else {
         result = await callApi("enviar_solicitud_ficha_actual", {
@@ -921,7 +924,7 @@
           telefonoContacto: phone,
           idempotencyKey: state.idempotencyKey,
           turnstileToken: state.turnstileSubmitToken,
-          versionFormulario: config().portalVersion || "1.2.2"
+          versionFormulario: config().portalVersion || "1.2.3"
         });
       }
 
@@ -1040,7 +1043,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    $("#version-label").textContent = `Versión ${config().portalVersion || "1.2.2"}`;
+    $("#version-label").textContent = `Versión ${config().portalVersion || "1.2.3"}`;
     setProgressMode("NUEVO_CARGO");
     bindEvents();
     if (ensureConfig()) await loadLevels();

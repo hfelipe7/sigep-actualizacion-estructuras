@@ -3,6 +3,22 @@
 
   const occupiedMessage = "Este cargo ya se encuentra ocupado y aprobado. Si usted es la persona que corresponde a esta posición, comuníquese con la Secretaría de Transformación Digital e Innovación del PRM San Cristóbal.";
 
+  const updateFieldDefinitions = [
+    { key: "telefono_celular", label: "Celular principal", kind: "phone", placeholder: "809-000-0000", help: "Número móvil principal de la ficha." },
+    { key: "telefono_celular_2", label: "Segundo celular", kind: "phone", placeholder: "809-000-0000", help: "Número móvil alternativo." },
+    { key: "telefono_casa", label: "Teléfono residencial", kind: "phone", placeholder: "809-000-0000", help: "Teléfono de residencia." },
+    { key: "telefono_otro", label: "Otro teléfono", kind: "phone", placeholder: "809-000-0000", help: "Otro número de contacto." },
+    { key: "whassapp", label: "WhatsApp", kind: "phone", placeholder: "809-000-0000", help: "Número utilizado para WhatsApp." },
+    { key: "direccion", label: "Dirección", kind: "textarea", placeholder: "Escriba la dirección actual", help: "Dirección de residencia o contacto." },
+    { key: "correo_eletronico", label: "Correo electrónico", kind: "email", placeholder: "nombre@ejemplo.com", help: "Correo electrónico de contacto." },
+    { key: "instagram", label: "Instagram", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta personal o institucional." },
+    { key: "facebook", label: "Facebook", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta o perfil de Facebook." },
+    { key: "x", label: "X", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta en X." },
+    { key: "tiktok", label: "TikTok", kind: "text", placeholder: "Usuario o enlace", help: "Cuenta en TikTok." }
+  ];
+
+  const updateFieldLabels = Object.fromEntries(updateFieldDefinitions.map((field) => [field.key, field.label]));
+
   const state = {
     currentStep: 1,
     cedula: null,
@@ -13,6 +29,11 @@
     selectedStructure: null,
     cargos: [],
     selectedCargo: null,
+    currentPositions: [],
+    selectedCurrentPosition: null,
+    requestMode: null,
+    requestedChanges: {},
+    correctionDescription: "",
     idempotencyKey: null,
     turnstileSearchToken: null,
     turnstileSubmitToken: null,
@@ -87,22 +108,14 @@
     box.textContent = "";
   }
 
-  function ensureConfig({ silent = false } = {}) {
-  const apiUrl = String(config().publicApiUrl || "").trim();
-
-  if (!apiUrl || apiUrl.includes("PROJECT_REF")) {
-    if (!silent) {
-      showMessage(
-        "El servicio de consulta no está disponible en este momento. Intente nuevamente más tarde.",
-        "error"
-      );
+  function ensureConfig() {
+    const apiUrl = String(config().publicApiUrl || "").trim();
+    if (!apiUrl || apiUrl.includes("PROJECT_REF")) {
+      showMessage("El portal todavía no tiene configurada la dirección del servicio de Supabase.", "error");
+      return false;
     }
-
-    return false;
+    return true;
   }
-
-  return true;
-}
 
   async function callApi(action, payload = {}) {
     if (!ensureConfig()) throw new Error("CONFIGURACION_INCOMPLETA");
@@ -130,6 +143,16 @@
     }
 
     return data;
+  }
+
+  function setProgressMode(mode) {
+    const labels = mode === "NUEVO_CARGO"
+      ? ["Identidad", "Nivel", "Cargo", "Envío"]
+      : ["Identidad", "Acción", "Datos", "Envío"];
+
+    $$(".progress-label").forEach((label, index) => {
+      label.textContent = labels[index] || label.textContent;
+    });
   }
 
   function setStep(step) {
@@ -215,6 +238,282 @@
       </div>
       ${identity.aviso_recinto ? `<div class="recinto-warning">${escapeHtml(identity.aviso_recinto)}</div>` : ""}
     `;
+  }
+
+  function currentPositionLocation(position) {
+    const parts = [
+      position.municipio,
+      position.distrito_municipal,
+      position.circunscripcion ? `Circunscripción ${position.circunscripcion}` : null,
+      position.region ? `Región ${position.region}` : null,
+      position.zona ? `Zona ${position.zona}` : null,
+      position.descripcion_recinto
+    ].filter(Boolean);
+    return parts.join(" · ") || position.estructura_nombre || "Ubicación no indicada";
+  }
+
+  function positionSummaryHtml(position) {
+    return `
+      <p><strong>Cargo:</strong> ${escapeHtml(position.cargo)}</p>
+      <p><strong>Nivel:</strong> ${escapeHtml(position.nivel_etiqueta || position.nivel_solicitado)}</p>
+      <p><strong>Estructura:</strong> ${escapeHtml(position.estructura_nombre)}</p>
+      <p><strong>Ubicación:</strong> ${escapeHtml(currentPositionLocation(position))}</p>`;
+  }
+
+  function selectCurrentPosition(idRegistro) {
+    const position = state.currentPositions.find((item) => item.id_registro === idRegistro) || null;
+    if (!position) return;
+    state.selectedCurrentPosition = position;
+
+    $$('[data-position-id]').forEach((button) => {
+      const selected = button.dataset.positionId === idRegistro;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      const marker = $(".current-position-selected", button);
+      if (marker) marker.hidden = !selected;
+    });
+  }
+
+  function enableNewRequestSelection() {
+    state.requestMode = "NUEVO_CARGO";
+    state.requestedChanges = {};
+    state.correctionDescription = "";
+    state.idempotencyKey = null;
+    setProgressMode("NUEVO_CARGO");
+
+    const section = $("#new-position-section");
+    section.hidden = false;
+    $("#existing-position-back-row").hidden = true;
+    $("#level-select").disabled = false;
+    $("#level-continue").disabled = false;
+    $("#new-position-flow").hidden = false;
+    $("#existing-position-flow").hidden = true;
+    $("#level-select").focus();
+    section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function beginExistingPositionAction(mode) {
+    if (!state.selectedCurrentPosition) {
+      showMessage("Seleccione la ficha que desea gestionar.", "warning");
+      return;
+    }
+
+    state.requestMode = mode;
+    state.requestedChanges = {};
+    state.correctionDescription = "";
+    state.idempotencyKey = null;
+    setProgressMode(mode);
+    renderExistingPositionFlow();
+    setStep(3);
+  }
+
+  function renderCurrentPositions(identity) {
+    const card = $("#current-positions-card");
+    const newPositionSection = $("#new-position-section");
+    const existingBackRow = $("#existing-position-back-row");
+    const positions = Array.isArray(identity.fichas_actuales)
+      ? identity.fichas_actuales
+      : Array.isArray(identity.cargos_actuales)
+        ? identity.cargos_actuales
+        : [];
+
+    state.currentPositions = positions;
+    state.selectedCurrentPosition = positions[0] || null;
+    state.requestMode = positions.length ? null : "NUEVO_CARGO";
+    state.requestedChanges = {};
+    state.correctionDescription = "";
+    card.hidden = true;
+    card.innerHTML = "";
+    newPositionSection.hidden = false;
+    existingBackRow.hidden = true;
+    $("#level-select").disabled = false;
+    $("#level-continue").disabled = false;
+
+    if (identity.consulta_fichas_actuales_ok === false && identity.consulta_cargos_actuales_ok === false) {
+      card.className = "current-positions-card is-warning";
+      card.innerHTML = `
+        <h3>No fue posible verificar cargos actuales</h3>
+        <p>La identidad fue localizada, pero la consulta de fichas registradas no estuvo disponible. Puede continuar con una solicitud de nuevo cargo.</p>`;
+      card.hidden = false;
+      setProgressMode("NUEVO_CARGO");
+      return;
+    }
+
+    if (positions.length === 0) {
+      setProgressMode("NUEVO_CARGO");
+      return;
+    }
+
+    $("#level-select").value = "";
+    newPositionSection.hidden = true;
+    existingBackRow.hidden = false;
+    setProgressMode("ACCION");
+
+    const items = positions.map((position, index) => `
+      <button type="button" class="current-position-item${index === 0 ? " is-selected" : ""}"
+        data-position-id="${escapeHtml(position.id_registro)}" aria-pressed="${index === 0 ? "true" : "false"}">
+        <span class="current-position-selected" ${index === 0 ? "" : "hidden"}>Seleccionada</span>
+        <strong>${escapeHtml(position.cargo)}</strong>
+        <span>${escapeHtml(position.nivel_etiqueta || position.nivel_solicitado)} · ${escapeHtml(position.estructura_nombre)}</span>
+        <small>${escapeHtml(currentPositionLocation(position))}</small>
+      </button>`).join("");
+
+    card.className = "current-positions-card";
+    card.innerHTML = `
+      <div class="current-positions-heading">
+        <span class="current-positions-badge" aria-hidden="true">✓</span>
+        <div>
+          <p class="eyebrow">Registro territorial localizado</p>
+          <h3>Usted ya figura en SIGEP</h3>
+        </div>
+      </div>
+      <p>SIGEP encontró ${positions.length} cargo${positions.length === 1 ? "" : "s"} registrado${positions.length === 1 ? "" : "s"} a su nombre.</p>
+      ${positions.length > 1 ? '<p class="position-selection-help">Seleccione la ficha sobre la cual desea actualizar datos o reportar una corrección.</p>' : ""}
+      <div class="current-position-list" role="group" aria-label="Fichas actuales">${items}</div>
+      <div class="current-position-notice">
+        <strong>No necesita enviar otra solicitud si esta información es correcta.</strong>
+        <span>Utilice una de las opciones siguientes únicamente cuando corresponda.</span>
+      </div>
+      <div class="position-actions" aria-label="Opciones para la ficha actual">
+        <button class="primary-button" data-current-action="ACTUALIZACION_DATOS" type="button">Actualizar datos</button>
+        <button class="secondary-button" data-current-action="CORRECCION_FICHA" type="button">Reportar una corrección</button>
+        <button class="secondary-button" data-current-action="NUEVO_CARGO" type="button">Solicitar otro cargo</button>
+      </div>`;
+    card.hidden = false;
+
+    $$('[data-position-id]', card).forEach((button) => {
+      button.addEventListener("click", () => selectCurrentPosition(button.dataset.positionId));
+    });
+
+    $$('[data-current-action]', card).forEach((button) => {
+      button.addEventListener("click", () => {
+        const action = button.dataset.currentAction;
+        if (action === "NUEVO_CARGO") enableNewRequestSelection();
+        else beginExistingPositionAction(action);
+      });
+    });
+  }
+
+  function renderUpdateFields() {
+    const container = $("#update-fields-grid");
+    container.innerHTML = updateFieldDefinitions.map((field) => {
+      const input = field.kind === "textarea"
+        ? `<textarea data-update-input="${field.key}" id="update-${field.key}" maxlength="500" placeholder="${escapeHtml(field.placeholder)}" rows="3"></textarea>`
+        : `<input data-update-input="${field.key}" id="update-${field.key}" type="${field.kind === "email" ? "email" : "text"}" ${field.kind === "phone" ? 'inputmode="numeric" maxlength="14"' : 'maxlength="254"'} placeholder="${escapeHtml(field.placeholder)}">`;
+
+      return `
+        <article class="update-field-card" data-update-card="${field.key}">
+          <label class="update-field-toggle" for="select-${field.key}">
+            <input data-update-field="${field.key}" id="select-${field.key}" type="checkbox">
+            <span><strong>${escapeHtml(field.label)}</strong><small>${escapeHtml(field.help)}</small></span>
+          </label>
+          <div class="update-field-entry" hidden>
+            <label for="update-${field.key}">Nuevo valor</label>
+            ${input}
+            <label class="clear-field-row" for="clear-${field.key}">
+              <input data-clear-field="${field.key}" id="clear-${field.key}" type="checkbox">
+              <span>Eliminar el valor actual y dejar este campo vacío</span>
+            </label>
+          </div>
+        </article>`;
+    }).join("");
+
+    $$('[data-update-field]', container).forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        const card = checkbox.closest("[data-update-card]");
+        const entry = $(".update-field-entry", card);
+        entry.hidden = !checkbox.checked;
+        if (checkbox.checked) $("[data-update-input]", card)?.focus();
+      });
+    });
+
+    $$('[data-clear-field]', container).forEach((checkbox) => {
+      checkbox.addEventListener("change", () => {
+        const card = checkbox.closest("[data-update-card]");
+        const input = $("[data-update-input]", card);
+        input.disabled = checkbox.checked;
+        if (checkbox.checked) input.value = "";
+        else input.focus();
+      });
+    });
+
+    updateFieldDefinitions.filter((field) => field.kind === "phone").forEach((field) => {
+      const input = $(`[data-update-input="${field.key}"]`, container);
+      input?.addEventListener("input", (event) => { event.target.value = formatPhoneInput(event.target.value); });
+    });
+  }
+
+  function renderExistingPositionFlow() {
+    const position = state.selectedCurrentPosition;
+    if (!position) return;
+
+    $("#new-position-flow").hidden = true;
+    $("#existing-position-flow").hidden = false;
+    $("#existing-position-summary").innerHTML = `
+      <h3>Ficha seleccionada</h3>
+      ${positionSummaryHtml(position)}`;
+
+    const updateMode = state.requestMode === "ACTUALIZACION_DATOS";
+    $("#update-fields-panel").hidden = !updateMode;
+    $("#correction-panel").hidden = updateMode;
+    $("#step3-title").textContent = updateMode ? "Actualizar datos de la ficha" : "Reportar una corrección";
+    $("#step-3 .section-heading p").textContent = updateMode
+      ? "Seleccione únicamente los datos de contacto o redes que necesita cambiar."
+      : "Describa el error de identidad, cargo, estructura o territorio que debe ser revisado.";
+
+    if (updateMode) renderUpdateFields();
+    else $("#correction-description").value = "";
+  }
+
+  function collectRequestedChanges() {
+    const changes = {};
+    const selected = $$('[data-update-field]:checked', $("#update-fields-grid"));
+
+    if (selected.length === 0) {
+      showMessage("Seleccione al menos un campo que desea actualizar.", "warning");
+      return null;
+    }
+
+    for (const checkbox of selected) {
+      const key = checkbox.dataset.updateField;
+      const card = checkbox.closest("[data-update-card]");
+      const clearField = $("[data-clear-field]", card)?.checked;
+      const input = $("[data-update-input]", card);
+      const definition = updateFieldDefinitions.find((field) => field.key === key);
+
+      if (clearField) {
+        changes[key] = null;
+        continue;
+      }
+
+      const raw = String(input?.value ?? "").trim();
+      if (!raw) {
+        showMessage(`Introduzca el nuevo valor para ${definition?.label || key}, o marque la opción para dejarlo vacío.`, "warning");
+        input?.focus();
+        return null;
+      }
+
+      if (definition?.kind === "phone") {
+        const digits = normalizeDigits(raw);
+        if (digits.length !== 10) {
+          showMessage(`${definition.label} debe contener 10 dígitos.`, "error");
+          input?.focus();
+          return null;
+        }
+        changes[key] = digits;
+      } else if (definition?.kind === "email") {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) {
+          showMessage("Introduzca un correo electrónico válido.", "error");
+          input?.focus();
+          return null;
+        }
+        changes[key] = raw;
+      } else {
+        changes[key] = raw;
+      }
+    }
+
+    return changes;
   }
 
   async function loadLevels() {
@@ -458,14 +757,38 @@
   }
 
   function renderFinalSummary() {
-    const structure = state.selectedStructure;
-    const cargo = state.selectedCargo;
+    if (state.requestMode === "NUEVO_CARGO") {
+      const structure = state.selectedStructure;
+      const cargo = state.selectedCargo;
+      $("#step4-title").textContent = "Confirme su celular y envíe";
+      $("#step4-description").textContent = "La administración podrá utilizar este número para validar la solicitud de nuevo cargo.";
+      $("#purpose-consent-text").textContent = "Autorizo el uso de estos datos exclusivamente para revisar esta solicitud de integración territorial.";
+      $("#final-summary").innerHTML = `
+        <h3>${escapeHtml(state.identity?.nombre_completo || "Solicitante")}</h3>
+        <p><strong>Gestión:</strong> Solicitar otro cargo</p>
+        <p><strong>Cédula:</strong> ${escapeHtml(state.identity?.cedula_enmascarada || "")}</p>
+        <p><strong>Estructura:</strong> ${escapeHtml(structure?.estructura_nombre || "")}</p>
+        <p><strong>Cargo:</strong> ${escapeHtml(cargo?.cargo_etiqueta || "")}</p>`;
+      return;
+    }
+
+    const position = state.selectedCurrentPosition;
+    const updateMode = state.requestMode === "ACTUALIZACION_DATOS";
+    $("#step4-title").textContent = updateMode ? "Envíe la actualización de datos" : "Envíe el reporte de corrección";
+    $("#step4-description").textContent = "Indique un celular de contacto. La ficha no se modificará hasta que la administración revise la solicitud.";
+    $("#purpose-consent-text").textContent = updateMode
+      ? "Autorizo el uso de la información suministrada para revisar esta actualización de datos."
+      : "Autorizo el uso de la información suministrada para revisar este reporte de corrección.";
+
+    const additional = updateMode
+      ? `<p><strong>Campos seleccionados:</strong> ${escapeHtml(Object.keys(state.requestedChanges).map((key) => updateFieldLabels[key] || key).join(", "))}</p>`
+      : `<div class="correction-preview"><strong>Corrección reportada:</strong><p>${escapeHtml(state.correctionDescription)}</p></div>`;
+
     $("#final-summary").innerHTML = `
       <h3>${escapeHtml(state.identity?.nombre_completo || "Solicitante")}</h3>
-      <p><strong>Cédula:</strong> ${escapeHtml(state.identity?.cedula_enmascarada || "")}</p>
-      <p><strong>Estructura:</strong> ${escapeHtml(structure?.estructura_nombre || "")}</p>
-      <p><strong>Cargo:</strong> ${escapeHtml(cargo?.cargo_etiqueta || "")}</p>
-    `;
+      <p><strong>Gestión:</strong> ${updateMode ? "Actualizar datos" : "Reportar una corrección"}</p>
+      ${positionSummaryHtml(position)}
+      ${additional}`;
   }
 
   function resetAll() {
@@ -478,6 +801,11 @@
       selectedStructure: null,
       cargos: [],
       selectedCargo: null,
+      currentPositions: [],
+      selectedCurrentPosition: null,
+      requestMode: null,
+      requestedChanges: {},
+      correctionDescription: "",
       idempotencyKey: null,
       turnstileSearchToken: null,
       turnstileSubmitToken: null
@@ -485,10 +813,21 @@
     $("#identity-form").reset();
     $("#submission-form").reset();
     $("#level-select").value = "";
+    $("#level-select").disabled = false;
+    $("#level-continue").disabled = false;
+    $("#current-positions-card").hidden = true;
+    $("#current-positions-card").innerHTML = "";
+    $("#new-position-section").hidden = false;
+    $("#existing-position-back-row").hidden = true;
+    $("#new-position-flow").hidden = false;
+    $("#existing-position-flow").hidden = true;
+    $("#update-fields-grid").innerHTML = "";
+    $("#correction-description").value = "";
     $("#structure-fields").innerHTML = "";
     clearCargoSelection();
     resetTurnstile("search");
     resetTurnstile("submit");
+    setProgressMode("NUEVO_CARGO");
     setStep(1);
   }
 
@@ -519,6 +858,7 @@
       state.identity = identity;
       input.value = "";
       renderIdentityCard(identity);
+      renderCurrentPositions(identity);
       setStep(2);
       resetTurnstile("search");
     } catch (error) {
@@ -557,17 +897,34 @@
     setButtonLoading(button, true, "Enviando");
 
     try {
-      const result = await callApi("enviar_solicitud", {
-        cedula: state.cedula,
-        nivel: state.level,
-        estructuraCodigo: state.selectedStructure.estructura_codigo,
-        idRegistro: state.selectedCargo.id_registro,
-        telefono: phone,
-        telefonoConfirmacion: phoneConfirm,
-        idempotencyKey: state.idempotencyKey,
-        turnstileToken: state.turnstileSubmitToken,
-        versionFormulario: config().portalVersion || "1.0.0"
-      });
+      let result;
+
+      if (state.requestMode === "NUEVO_CARGO") {
+        result = await callApi("enviar_solicitud", {
+          cedula: state.cedula,
+          nivel: state.level,
+          estructuraCodigo: state.selectedStructure.estructura_codigo,
+          idRegistro: state.selectedCargo.id_registro,
+          telefono: phone,
+          telefonoConfirmacion: phoneConfirm,
+          idempotencyKey: state.idempotencyKey,
+          turnstileToken: state.turnstileSubmitToken,
+          versionFormulario: config().portalVersion || "1.2.2"
+        });
+      } else {
+        result = await callApi("enviar_solicitud_ficha_actual", {
+          cedula: state.cedula,
+          idRegistro: state.selectedCurrentPosition?.id_registro,
+          tipoSolicitud: state.requestMode,
+          cambiosSolicitados: state.requestedChanges,
+          descripcionCorreccion: state.correctionDescription || null,
+          telefonoContacto: phone,
+          idempotencyKey: state.idempotencyKey,
+          turnstileToken: state.turnstileSubmitToken,
+          versionFormulario: config().portalVersion || "1.2.2"
+        });
+      }
+
       const data = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!data?.ok) {
         const error = new Error(data?.mensaje || "No fue posible registrar la solicitud.");
@@ -580,10 +937,13 @@
       $("#success-panel").hidden = false;
       $("#success-message").textContent = data.mensaje;
       $("#success-reference").textContent = data.solicitud_public_id;
+      $("#success-note").textContent = state.requestMode === "NUEVO_CARGO"
+        ? "Conserve esta referencia. El envío no ocupa automáticamente el cargo; primero debe ser revisado y aprobado."
+        : "Conserve esta referencia. La ficha actual no se modificó automáticamente; la administración debe revisar la solicitud.";
       $("#success-panel").scrollIntoView({ behavior: "smooth", block: "start" });
       resetTurnstile("submit");
     } catch (error) {
-      if (error.code === "CARGO_OCUPADO") {
+      if (error.code === "CARGO_OCUPADO" && state.requestMode === "NUEVO_CARGO") {
         showMessage(occupiedMessage, "warning");
         await selectStructure(state.selectedStructure.estructura_codigo);
         setStep(3);
@@ -611,7 +971,14 @@
         showMessage("Seleccione un nivel territorial.", "warning");
         return;
       }
+      state.requestMode = "NUEVO_CARGO";
       state.level = level;
+      state.idempotencyKey = null;
+      setProgressMode("NUEVO_CARGO");
+      $("#new-position-flow").hidden = false;
+      $("#existing-position-flow").hidden = true;
+      $("#step3-title").textContent = "Seleccione estructura y cargo";
+      $("#step-3 .section-heading p").textContent = "Los desplegables se construyen con las estructuras y cargos vigentes de SIGEP.";
       setStep(3);
       await loadStructures();
     });
@@ -634,13 +1001,48 @@
       setStep(4);
     });
 
+    $("#existing-action-back").addEventListener("click", () => {
+      state.requestMode = null;
+      state.requestedChanges = {};
+      state.correctionDescription = "";
+      state.idempotencyKey = null;
+      setProgressMode("ACCION");
+      setStep(2);
+    });
+
+    $("#existing-action-continue").addEventListener("click", () => {
+      if (state.requestMode === "ACTUALIZACION_DATOS") {
+        const changes = collectRequestedChanges();
+        if (!changes) return;
+        state.requestedChanges = changes;
+        state.correctionDescription = "";
+      } else if (state.requestMode === "CORRECCION_FICHA") {
+        const description = String($("#correction-description").value || "").trim();
+        if (description.length < 10) {
+          showMessage("Explique la corrección solicitada con al menos 10 caracteres.", "warning");
+          $("#correction-description").focus();
+          return;
+        }
+        state.correctionDescription = description;
+        state.requestedChanges = {};
+      } else {
+        showMessage("Seleccione una acción para la ficha actual.", "warning");
+        return;
+      }
+
+      state.idempotencyKey = null;
+      renderFinalSummary();
+      setStep(4);
+    });
+
     $$('[data-back]').forEach((button) => button.addEventListener("click", () => setStep(Number(button.dataset.back))));
     $("#new-request").addEventListener("click", resetAll);
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    $("#version-label").textContent = `Versión ${config().portalVersion || "1.0.0"}`;
+    $("#version-label").textContent = `Versión ${config().portalVersion || "1.2.2"}`;
+    setProgressMode("NUEVO_CARGO");
     bindEvents();
-    if (ensureConfig({ silent: true })) await loadLevels();
+    if (ensureConfig()) await loadLevels();
   });
 })();

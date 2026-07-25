@@ -118,26 +118,35 @@
        Identidad localizada
       </h2>
       <p>
-       Revise la ficha y seleccione el nivel en el que desea participar.
+       Revise la ficha. Si ya ocupa un cargo, SIGEP lo mostrará antes de iniciar otra solicitud.
       </p>
      </div>
     </div>
     <article aria-live="polite" class="identity-card" id="identity-card">
     </article>
-    <label for="level-select">
-     Nivel territorial solicitado
-    </label>
-    <select id="level-select" required="">
-     <option value="">
-      Seleccione un nivel
-     </option>
-    </select>
-    <div class="button-row">
+    <article aria-live="polite" class="current-positions-card" hidden id="current-positions-card">
+    </article>
+    <div id="new-position-section">
+     <label for="level-select">
+      Nivel territorial solicitado
+     </label>
+     <select id="level-select" required="">
+      <option value="">
+       Seleccione un nivel
+      </option>
+     </select>
+     <div class="button-row">
+      <button class="secondary-button" data-back="1" type="button">
+       Volver
+      </button>
+      <button class="primary-button" id="level-continue" type="button">
+       Continuar
+      </button>
+     </div>
+    </div>
+    <div class="button-row single-back-row" hidden id="existing-position-back-row">
      <button class="secondary-button" data-back="1" type="button">
       Volver
-     </button>
-     <button class="primary-button" id="level-continue" type="button">
-      Continuar
      </button>
     </div>
    </section>
@@ -155,29 +164,62 @@
       </p>
      </div>
     </div>
-    <div class="field-grid" id="structure-fields">
-    </div>
-    <div hidden="" id="cargo-block">
-     <label for="cargo-select">
-      Cargo
-     </label>
-     <select id="cargo-select" required="">
-      <option value="">
-       Seleccione un cargo
-      </option>
-     </select>
-     <div aria-live="polite" class="inline-note" id="cargo-availability">
+    <div id="new-position-flow">
+     <div class="field-grid" id="structure-fields">
+     </div>
+     <div hidden="" id="cargo-block">
+      <label for="cargo-select">
+       Cargo
+      </label>
+      <select id="cargo-select" required="">
+       <option value="">
+        Seleccione un cargo
+       </option>
+      </select>
+      <div aria-live="polite" class="inline-note" id="cargo-availability">
+      </div>
+     </div>
+     <div class="selection-summary" hidden="" id="selection-summary">
+     </div>
+     <div class="button-row">
+      <button class="secondary-button" data-back="2" type="button">
+       Volver
+      </button>
+      <button class="primary-button" id="cargo-continue" type="button">
+       Continuar
+      </button>
      </div>
     </div>
-    <div class="selection-summary" hidden="" id="selection-summary">
-    </div>
-    <div class="button-row">
-     <button class="secondary-button" data-back="2" type="button">
-      Volver
-     </button>
-     <button class="primary-button" id="cargo-continue" type="button">
-      Continuar
-     </button>
+    <div hidden id="existing-position-flow">
+     <div class="selection-summary existing-position-summary" id="existing-position-summary">
+     </div>
+     <section hidden id="update-fields-panel">
+      <div class="flow-instructions">
+       <h3>Seleccione los datos que desea actualizar</h3>
+       <p>Marque únicamente los campos que desea cambiar. Los demás conservarán su valor actual.</p>
+      </div>
+      <div class="update-fields-grid" id="update-fields-grid">
+      </div>
+     </section>
+     <section hidden id="correction-panel">
+      <div class="flow-instructions">
+       <h3>Explique la corrección</h3>
+       <p>Utilice esta opción para reportar errores de nombre, cédula, cargo, nivel, estructura, territorio o recinto.</p>
+      </div>
+      <label for="correction-description">
+       Corrección solicitada
+      </label>
+      <textarea id="correction-description" maxlength="3000" minlength="10" placeholder="Explique qué información está incorrecta y cuál debería ser la correcta." rows="7"></textarea>
+      <small id="correction-help">Mínimo 10 caracteres. La administración revisará el reporte antes de modificar la ficha.</small>
+     </section>
+     <div class="button-row">
+      <button class="secondary-button" id="existing-action-back" type="button">
+       Volver
+      </button>
+      <button class="primary-button" id="existing-action-continue" type="button">
+       Continuar
+      </button>
+     </div>
     </div>
    </section>
    <section aria-labelledby="step4-title" class="form-card step-panel" data-step="4" hidden="" id="step-4">
@@ -189,7 +231,7 @@
       <h2 id="step4-title">
        Confirme su celular y envíe
       </h2>
-      <p>
+      <p id="step4-description">
        La administración podrá utilizar este número para validar la solicitud.
       </p>
      </div>
@@ -200,21 +242,21 @@
      <div class="two-columns">
       <div>
        <label for="phone">
-        Celular
+        Celular de contacto
        </label>
        <input autocomplete="tel" enterkeyhint="next" id="phone" inputmode="numeric" maxlength="14" placeholder="809-000-0000" required="" type="tel"/>
       </div>
       <div>
        <label for="phone-confirm">
-        Confirmar celular
+        Confirmar celular de contacto
        </label>
        <input autocomplete="off" enterkeyhint="done" id="phone-confirm" inputmode="numeric" maxlength="14" placeholder="809-000-0000" required="" type="tel"/>
       </div>
      </div>
      <label class="consent-row">
       <input id="purpose-consent" required="" type="checkbox"/>
-      <span>
-       Autorizo el uso de estos datos exclusivamente para revisar esta solicitud de integración territorial.
+      <span id="purpose-consent-text">
+       Autorizo el uso de estos datos exclusivamente para revisar esta solicitud.
       </span>
      </label>
      <div aria-label="Verificación de seguridad" class="turnstile-slot" id="turnstile-submit">
@@ -245,8 +287,8 @@
      <strong id="success-reference">
      </strong>
     </div>
-    <p class="muted">
-     Conserve esta referencia. El envío no ocupa automáticamente el cargo; primero debe ser revisado y aprobado.
+    <p class="muted" id="success-note">
+     Conserve esta referencia. La información será revisada antes de modificar una ficha.
     </p>
     <button class="primary-button" id="new-request" type="button">
      Realizar otra solicitud

@@ -755,6 +755,7 @@
       ${locationParts.length ? `<p><strong>Ubicación:</strong> ${escapeHtml(locationParts.join(" · "))}</p>` : ""}
       ${structure.descripcion_recinto ? `<p><strong>Recinto:</strong> ${escapeHtml(structure.descripcion_recinto)}</p>` : ""}
       <p><strong>Cargo:</strong> ${escapeHtml(cargo.cargo_etiqueta)}</p>
+      ${cargo.seccion_titulo ? `<p class="public-section-message"><strong>Secci\u00f3n:</strong> ${escapeHtml(cargo.seccion_titulo)}</p>` : ""}
     `;
     $("#selection-summary").hidden = false;
   }
@@ -771,7 +772,8 @@
         <p><strong>Gestión:</strong> Solicitar otro cargo</p>
         <p><strong>Cédula:</strong> ${escapeHtml(state.identity?.cedula_enmascarada || "")}</p>
         <p><strong>Estructura:</strong> ${escapeHtml(structure?.estructura_nombre || "")}</p>
-        <p><strong>Cargo:</strong> ${escapeHtml(cargo?.cargo_etiqueta || "")}</p>`;
+        <p><strong>Cargo:</strong> ${escapeHtml(cargo?.cargo_etiqueta || "")}</p>
+        ${cargo?.seccion_titulo ? `<p class="public-section-message"><strong>Secci\u00f3n:</strong> ${escapeHtml(cargo.seccion_titulo)}</p>` : ""}`;
       return;
     }
 
@@ -912,7 +914,7 @@
           telefonoConfirmacion: phoneConfirm,
           idempotencyKey: state.idempotencyKey,
           turnstileToken: state.turnstileSubmitToken,
-          versionFormulario: config().portalVersion || "1.2.3"
+          versionFormulario: config().portalVersion || "1.3.0"
         });
       } else {
         result = await callApi("enviar_solicitud_ficha_actual", {
@@ -924,7 +926,7 @@
           telefonoContacto: phone,
           idempotencyKey: state.idempotencyKey,
           turnstileToken: state.turnstileSubmitToken,
-          versionFormulario: config().portalVersion || "1.2.3"
+          versionFormulario: config().portalVersion || "1.3.0"
         });
       }
 
@@ -1043,7 +1045,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    $("#version-label").textContent = `Versión ${config().portalVersion || "1.2.3"}`;
+    $("#version-label").textContent = `Versión ${config().portalVersion || "1.3.0"}`;
     setProgressMode("NUEVO_CARGO");
     bindEvents();
     if (ensureConfig()) await loadLevels();

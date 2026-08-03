@@ -733,3 +733,14 @@ select:disabled, button:disabled {
   }
   .single-back-row > * { width: auto; min-width: 145px; }
 }
+
+/* CAPTACION_FASE5B2C2 - nombre publico de seccion */
+.public-section-message {
+  margin-top: 11px !important;
+  padding: 10px 12px;
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--navy);
+  font-weight: 650;
+}
